@@ -1,0 +1,22 @@
+{
+  "name": "particle-christmas-tree",
+  "private": true,
+  "version": "1.0.0",
+  "description": "3D 粒子手势交互圣诞树 (Three.js + MediaPipe HandLandmarker)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/gesture.test.mjs tests/shapes.test.mjs tests/animation.test.mjs",
+    "screenshot": "node scripts/screenshot.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.18",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1",
+    "vite": "6.0.7"
+  }
+}

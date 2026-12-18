@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#02040a" />
+    <title>Particle Christmas Tree · 3D 粒子手势交互圣诞树</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23070912'/%3E%3Cpath d='M32 10l4 9h9l-7 6 3 10-9-6-9 6 3-10-7-6h9z' fill='%23ffc94a'/%3E%3Cpath d='M32 30l10 18H22z' fill='%233fd07d'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./src/ui/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 3D 画布 -->
+      <canvas id="scene-canvas" aria-label="3D 粒子圣诞树场景"></canvas>
+
+      <!-- 顶部栏 -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+              <path d="M12 3l1.8 4.2L18 8l-3.2 2.8L16 15l-4-2.4L8 15l1.2-4.2L6 8l4.2-.8L12 3z" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>Particle Christmas Tree</h1>
+            <p>3D 粒子手势交互圣诞树 · 摄像头数据仅本地处理</p>
+          </div>
+        </div>
+        <div class="camera-status" id="camera-status" data-state="idle" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text" id="camera-status-text">摄像头未启用</span>
+        </div>
+      </header>
+
+      <!-- 右侧/右下角：摄像头预览小窗 -->
+      <aside class="preview" id="preview-panel" aria-label="摄像头预览">
+        <div class="preview-frame">
+          <video id="webcam-video" playsinline muted></video>
+          <canvas id="webcam-overlay" width="320" height="240"></canvas>
+          <div class="preview-placeholder" id="preview-placeholder">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <path d="M4 8.5A2.5 2.5 0 016.5 6h1.2l1-1.6h6.6l1 1.6h1.2A2.5 2.5 0 0120 8.5v8A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-8z" />
+              <circle cx="12" cy="12.3" r="3.2" />
+            </svg>
+            <span>点击下方「启用摄像头」开始手势控制</span>
+          </div>
+          <div class="preview-badge" id="hand-state">
+            <span class="hand-dot"></span>
+            <span id="hand-state-text">等待手部</span>
+          </div>
+        </div>
+        <div class="preview-meta">
+          <span id="preview-hint">识别循环独立运行，不阻塞渲染</span>
+        </div>
+      </aside>
+
+      <!-- 底部控制栏 -->
+      <footer class="dock" role="region" aria-label="控制面板">
+        <div class="dock-row dock-status-row">
+          <div class="mode-indicator">
+            <span class="mode-label">当前模式</span>
+            <span class="mode-name" id="mode-name">圣诞树</span>
+          </div>
+          <div class="gesture-hints" id="gesture-hints" aria-label="手势提示">
+            <span class="hint-chip"><b>握拳</b> 聚合圣诞树</span>
+            <span class="hint-chip"><b>张手</b> 粒子爆炸</span>
+            <span class="hint-chip"><b>张手后捏合</b> 星云</span>
+            <span class="hint-chip"><b>捏合</b> 爱心</span>
+            <span class="hint-chip"><b>左右移动</b> 旋转</span>
+            <span class="hint-chip"><b>靠近/远离</b> 缩放</span>
+          </div>
+        </div>
+
+        <div class="dock-row dock-controls-row">
+          <div class="mode-tabs" role="tablist" aria-label="切换粒子形态">
+            <button class="mode-tab is-active" data-mode="tree" role="tab" aria-selected="true" title="快捷键 1">
+              <span class="tab-key">1</span>圣诞树
+            </button>
+            <button class="mode-tab" data-mode="explode" role="tab" aria-selected="false" title="快捷键 2">
+              <span class="tab-key">2</span>爆炸
+            </button>
+            <button class="mode-tab" data-mode="nebula" role="tab" aria-selected="false" title="快捷键 3">
+              <span class="tab-key">3</span>星云
+            </button>
+            <button class="mode-tab" data-mode="heart" role="tab" aria-selected="false" title="快捷键 4">
+              <span class="tab-key">4</span>爱心
+            </button>
+          </div>
+
+          <div class="divider" aria-hidden="true"></div>
+
+          <div class="action-buttons">
+            <button class="btn btn-primary" id="btn-camera" title="授权摄像头并启用手势控制">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 10l4.5-2.5v9L15 14" />
+                <rect x="3" y="6" width="12" height="12" rx="2.5" />
+              </svg>
+              <span id="btn-camera-text">启用摄像头</span>
+            </button>
+            <button class="btn" id="btn-autorotate" aria-pressed="true" title="自动旋转开关 (R)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 12a8 8 0 11-2.3-5.6" />
+                <path d="M20 4v4h-4" />
+              </svg>
+              <span>自动旋转</span>
+            </button>
+            <button class="btn" id="btn-reset" title="重置场景 (0)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12a8 8 0 108-8H8" />
+                <path d="M8 1L4 4l4 3" />
+              </svg>
+              <span>重置</span>
+            </button>
+            <button class="btn" id="btn-fullscreen" title="全屏切换 (F)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+              </svg>
+              <span id="btn-fullscreen-text">全屏</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <!-- 轻提示 toast -->
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+      <!-- 调试信息（?debug=1 显示） -->
+      <div class="debug-panel" id="debug-panel" hidden></div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
