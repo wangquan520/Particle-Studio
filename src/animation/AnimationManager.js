@@ -99,7 +99,8 @@ export class AnimationManager {
       this.gestureRotationVel = 0;
       this._lastPalmX = null;
       this.gestureZoomActive = false;
-      if (this.autoRotate) this.targetDistance = CONFIG.camera.position[2];
+      // 手离开画面后镜头平滑回到默认取景（无论自动旋转是否开启）
+      this.targetDistance = CONFIG.camera.position[2];
       return;
     }
     // 平移旋转：手掌 X 偏离画面中心（或相对上一帧变化）产生旋转速度
@@ -192,11 +193,12 @@ export class AnimationManager {
     this.rotationY += omega * dt;
     this.sceneManager.setRotationY(this.rotationY);
 
-    // 缩放（摄像机距离平滑）
-    if (this.gestureZoomActive) {
+    // 缩放（摄像机距离平滑）：手势缩放中或需要回落默认距离时都更新
+    if (this.gestureZoomActive || Math.abs(this.cameraDistance - this.targetDistance) > 0.002) {
       const f = dampingFactor(3.5, dt);
       this.cameraDistance = lerp(this.cameraDistance, this.targetDistance, f);
       this.cameraDistance = clamp(this.cameraDistance, CONFIG.camera.minDistance, CONFIG.camera.maxDistance);
+      if (Math.abs(this.cameraDistance - this.targetDistance) <= 0.002) this.cameraDistance = this.targetDistance;
       this.sceneManager.setCameraDistance(this.cameraDistance);
     }
 

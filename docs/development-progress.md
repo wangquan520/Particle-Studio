@@ -37,13 +37,13 @@
 - 摄像头异常处理完整覆盖
 - GPU 性能：单次 draw call 粒子、动态属性仅上传 position/aColor/aSize、无每帧临时对象、pixelRatio 上限 2
 - 资源释放：`dispose` 释放几何体/材质/后期/模型实例，页面卸载停止识别与渲染循环
-- 单元测试 28 项 + 无头浏览器实测零控制台错误
+- 单元测试 32 项 + 无头浏览器实测零控制台错误
 - 验收：构建产物正常，长时间运行无泄漏路径（渲染循环零分配，监听器在 dispose 中移除）
 
 ## 测试记录
 
 | 项目 | 结果 |
 | --- | --- |
-| `npm test` | 28 passed / 0 failed |
+| `npm test` | 32 passed / 0 failed |
 | `npm run build` | 成功（dist/ 含 models 与 mediapipe/wasm） |
 | `npm run screenshot` | 7 张截图输出，0 控制台错误；旋转/缩放/自动旋转/模式切换/重置/摄像头拒绝提示/移动端均符合预期 |

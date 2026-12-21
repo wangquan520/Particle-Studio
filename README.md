@@ -70,7 +70,7 @@ npm run dev
 ```bash
 npm run build      # 生产构建（输出到 dist/）
 npm run preview    # 预览生产构建
-npm test           # 运行单元测试（手势识别 / 粒子形态 / 动画联动，共 28 项）
+npm test           # 运行单元测试（手势识别 / 粒子形态 / 动画联动，共 32 项）
 npm run screenshot # 使用本机 Chrome/Edge 无头运行并输出各形态截图到 screenshots/
 ```
 
@@ -134,7 +134,7 @@ christmas-tree/
 - **渲染**：`THREE.Points` + `BufferGeometry`（动态 position/aColor/aSize）+ 自定义顶点/片元着色器（发光核心 + 光晕、逐粒子闪烁、GPU 端轻微呼吸与摆动），加法混合；`depthWrite: false` 避免透明排序问题。
 - **粒子物理**：每粒子维护物理位置、速度、目标位置、当前/目标颜色与大小；每帧以固定 2 子步的半隐式欧拉积分弹簧力 `F = k·Δx − c·v`，不同帧率收敛一致。漂浮位移叠加在渲染坐标上，不污染物理位置，过程零临时对象分配。
 - **手势**：`@mediapipe/tasks-vision` 的 `FilesetResolver` + `HandLandmarker`（VIDEO 模式，GPU 优先，失败自动降级 CPU）；融合取手中点、手指伸直、捏合比例等特征，全部离线本地运行。
-- **验证**：`npm test` 28 项单元测试全部通过；`npm run screenshot` 无头浏览器实测无控制台错误，并验证了旋转/缩放/自动旋转/按钮切换/重置/摄像头异常提示/移动端布局。
+- **验证**：`npm test` 32 项单元测试全部通过；`npm run screenshot` 无头浏览器实测无控制台错误，并验证了旋转/缩放/自动旋转/按钮切换/重置/摄像头异常提示/移动端布局。
 
 ## 已知说明
 

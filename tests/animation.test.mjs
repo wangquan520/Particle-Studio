@@ -153,9 +153,17 @@ test('手离开画面：旋转速度归零、缩放恢复默认距离', () => {
   for (let i = 0; i < 20; i++) anim.onGestureMetrics({ x: 0.9, y: 0.5, size: 0.4, xSlow: 0.9, sizeSlow: 0.4 });
   step(anim, 1 / 60, 60);
   assert.ok(Math.abs(anim.gestureRotationVel) > 0.1);
+  // 手靠近后镜头被拉近
+  assert.ok(sceneManager.distance < CONFIG.camera.position[2] - 2, `手靠近后距离应变小: ${sceneManager.distance}`);
   anim.onGestureMetrics(null);
   assert.equal(anim.gestureRotationVel, 0);
   assert.equal(anim.gestureZoomActive, false);
+  // 手离开后镜头应平滑回到默认距离（即使自动旋转已关闭）
+  step(anim, 1 / 60, 240);
+  assert.ok(
+    Math.abs(sceneManager.distance - CONFIG.camera.position[2]) < 0.05,
+    `手离开后应恢复默认距离: ${sceneManager.distance} vs ${CONFIG.camera.position[2]}`
+  );
 });
 
 test('场景重置：回到圣诞树、默认镜头、自动旋转开启', () => {

@@ -283,3 +283,93 @@ test('OneEuroFilter：首帧透传，静止噪声被抑制，快速移动跟随'
   }
   assert.ok(out > 0.75, `快速移动应跟随：${out}`);
 });
+
+// ============ 回归测试：真实坐标系（y 向下，手指朝上）下的手势分类与动作名 ============
+
+function makeRealHand({ curl = [false, false, false, false], pinch = false } = {}) {
+  // 腕在下 (0.5, 0.8)，指尖朝上（y 减小），与真实 MediaPipe 关键点布局一致
+  const lms = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.8 }));
+  lms[LM.WRIST] = { x: 0.5, y: 0.8 };
+  const mx = [0.44, 0.49, 0.55, 0.6];
+  const mcpY = 0.62;
+  const mcp = [LM.INDEX_MCP, LM.MIDDLE_MCP, LM.RING_MCP, LM.PINKY_MCP];
+  const pip = [LM.INDEX_PIP, LM.MIDDLE_PIP, LM.RING_PIP, LM.PINKY_PIP];
+  const dip = [LM.INDEX_DIP, LM.MIDDLE_DIP, LM.RING_DIP, LM.PINKY_DIP];
+  const tip = [LM.INDEX_TIP, LM.MIDDLE_TIP, LM.RING_TIP, LM.PINKY_TIP];
+  for (let f = 0; f < 4; f++) {
+    const x = mx[f];
+    lms[mcp[f]] = { x, y: mcpY };
+    if (!curl[f]) {
+      lms[pip[f]] = { x, y: mcpY - 0.09 };
+      lms[dip[f]] = { x, y: mcpY - 0.15 };
+      lms[tip[f]] = { x, y: mcpY - 0.2 };
+    } else {
+      lms[pip[f]] = { x, y: mcpY - 0.035 };
+      lms[dip[f]] = { x, y: mcpY + 0.02 };
+      lms[tip[f]] = { x, y: mcpY + 0.07 };
+    }
+  }
+  lms[LM.THUMB_CMC] = { x: 0.4, y: 0.76 };
+  lms[LM.THUMB_MCP] = { x: 0.34, y: 0.71 };
+  lms[LM.THUMB_IP] = { x: 0.31, y: 0.67 };
+  if (pinch) {
+    // 真实捏合（OK 手势）：食指弯曲但指尖伸到掌心前方，拇指尖与食指尖相触
+    lms[LM.INDEX_PIP] = { x: 0.44, y: mcpY - 0.11 };
+    lms[LM.INDEX_DIP] = { x: 0.42, y: mcpY - 0.04 };
+    lms[LM.INDEX_TIP] = { x: 0.38, y: mcpY + 0.03 };
+    lms[LM.THUMB_TIP] = { x: 0.37, y: mcpY + 0.02 };
+  } else {
+    lms[LM.THUMB_TIP] = { x: 0.26, y: 0.67 };
+  }
+  return lms;
+}
+
+test('真实坐标：张手 / 握拳 / 捏合 分类正确', () => {
+  assert.equal(classifyFrame(computeFeatures(makeRealHand({ curl: [false, false, false, false] }))), GESTURE.PALM);
+  assert.equal(classifyFrame(computeFeatures(makeRealHand({ curl: [true, true, true, true] }))), GESTURE.FIST);
+  assert.equal(
+    classifyFrame(computeFeatures(makeRealHand({ curl: [true, false, false, false], pinch: true }))),
+    GESTURE.PINCH
+  );
+});
+
+test('握拳时拇指搭在食指上（两指尖在掌心内相碰）仍判为 fist 而不是 pinch', () => {
+  const lms = makeRealHand({ curl: [true, true, true, true] });
+  // 握拳时拇指搭在食指上：两指尖在掌心内相碰
+  lms[LM.THUMB_TIP] = { x: lms[LM.INDEX_TIP].x + 0.01, y: lms[LM.INDEX_TIP].y + 0.01 };
+  const f = computeFeatures(lms);
+  assert.ok(f.pinchRatio < 0.36, '拇指食指确实靠近');
+  assert.equal(classifyFrame(f), GESTURE.FIST, `extendedCount=${f.extendedCount} pinchRatio=${f.pinchRatio} reach=${f.pinchReach}`);
+});
+
+test('张手时拇指自然内收（拇食指略近）仍判为 palm', () => {
+  const lms = makeRealHand({ curl: [false, false, false, false], pinch: false });
+  // 拇指内收靠近食指根部（未真正捏合）
+  lms[LM.THUMB_TIP] = { x: lms[LM.INDEX_PIP].x + 0.02, y: lms[LM.INDEX_PIP].y };
+  const f = computeFeatures(lms);
+  assert.equal(classifyFrame(f), GESTURE.PALM, `extendedCount=${f.extendedCount} pinchRatio=${f.pinchRatio}`);
+});
+
+test('状态机动作事件：握拳/张手/捏合 的 action 字段与模式对应（tree/explode/heart/nebula）', () => {
+  const sm = new GestureStateMachine({ ...CFG, actionCooldownMs: 0 });
+  const palm = computeFeatures(makeRealHand({ curl: [false, false, false, false] }));
+  const fist = computeFeatures(makeRealHand({ curl: [true, true, true, true] }));
+  const pinch = computeFeatures(makeRealHand({ curl: [true, true, true, true], pinch: true }));
+  let now = 0;
+  const actions = [];
+  const run = (f, n) => {
+    for (let i = 0; i < n; i++) {
+      now += 33;
+      for (const ev of sm.update(f, now).events) if (ev.type === 'action') actions.push(ev.action);
+    }
+  };
+  run(palm, 8);
+  run(fist, 8);
+  run(pinch, 8);
+  assert.equal(actions[0], 'explode');
+  assert.equal(actions[1], 'tree');
+  // 紧接张手后捏合 → nebula（窗口内）
+  run(palm, 8);
+  run(pinch, 8);
+  assert.equal(actions.at(-1), 'nebula');
+});

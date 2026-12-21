@@ -107,6 +107,7 @@ export class GestureManager {
   async start() {
     if (this.running || this.state === CAM_STATE.LOADING) return;
     this._disposed = false;
+    const startToken = (this._startToken = (this._startToken || 0) + 1);
     this._setState(CAM_STATE.LOADING);
 
     const env = await GestureManager.checkEnvironment();
@@ -171,6 +172,11 @@ export class GestureManager {
     });
 
     // 2. 初始化 MediaPipe HandLandmarker（本地 wasm 与模型文件）
+    // 加载过程中若用户点击关闭（stop 会递增 _startToken），则放弃后续启动并释放摄像头
+    if (this._startToken !== startToken) {
+      this._releaseStream();
+      return;
+    }
     try {
       const vision = await import('@mediapipe/tasks-vision');
       const { FilesetResolver, HandLandmarker } = vision;
@@ -200,7 +206,19 @@ export class GestureManager {
       return;
     }
 
-    if (this._disposed) return;
+    if (this._disposed || this._startToken !== startToken) {
+      // 模型加载完成前已被 stop：释放摄像头，并关闭刚创建的模型避免泄漏
+      this._releaseStream();
+      if (this.landmarker) {
+        try {
+          this.landmarker.close();
+        } catch {
+          /* ignore */
+        }
+        this.landmarker = null;
+      }
+      return;
+    }
 
     // 3. 检查视频尺寸并启动识别循环
     this.running = true;
@@ -339,11 +357,8 @@ export class GestureManager {
     ctx.clearRect(0, 0, w, h);
     if (!lms) return;
 
-    // 镜像绘制（预览视频本身通过 CSS scaleX(-1) 镜像，overlay 同步镜像）
-    ctx.save();
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
-
+    // 注意：预览视频与 overlay 画布都在 CSS 里做了 scaleX(-1) 镜像（自拍视图），
+    // 这里按原始关键点坐标直接绘制即可与视频画面重合，不能再镜像一次
     const connections = [
       [0, 1], [1, 2], [2, 3], [3, 4],
       [0, 5], [5, 6], [6, 7], [7, 8],
@@ -368,7 +383,6 @@ export class GestureManager {
       ctx.arc(lms[i].x * w, lms[i].y * h, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
   }
 
   /** 暂停识别（例如切换标签页），不释放摄像头 */
@@ -376,20 +390,8 @@ export class GestureManager {
     this.paused = !!paused;
   }
 
-  /** 完全停止并释放摄像头与模型资源 */
-  stop() {
-    this.running = false;
-    if (this._rafId) cancelAnimationFrame(this._rafId);
-    this._rafId = 0;
-    if (typeof this.video.cancelVideoFrameCallback === 'function' && this._rvfcHandle != null) {
-      try {
-        this.video.cancelVideoFrameCallback(this._rvfcHandle);
-      } catch {
-        /* ignore */
-      }
-    }
-    this._rvfcHandle = null;
-
+  /** 释放摄像头流与视频元素（不重置状态机） */
+  _releaseStream() {
     if (this.stream) {
       this.stream.getTracks().forEach((t) => {
         try {
@@ -407,6 +409,25 @@ export class GestureManager {
       /* ignore */
     }
     this.video.srcObject = null;
+  }
+
+  /** 完全停止并释放摄像头与模型资源 */
+  stop() {
+    this.running = false;
+    // 使进行中的 start() 失效（加载模型期间点击关闭不会再自动启动）
+    this._startToken = (this._startToken || 0) + 1;
+    if (this._rafId) cancelAnimationFrame(this._rafId);
+    this._rafId = 0;
+    if (typeof this.video.cancelVideoFrameCallback === 'function' && this._rvfcHandle != null) {
+      try {
+        this.video.cancelVideoFrameCallback(this._rvfcHandle);
+      } catch {
+        /* ignore */
+      }
+    }
+    this._rvfcHandle = null;
+
+    this._releaseStream();
     if (this.overlayCtx && this.overlay) {
       this.overlayCtx.clearRect(0, 0, this.overlay.width, this.overlay.height);
     }

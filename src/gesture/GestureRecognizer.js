@@ -73,7 +73,13 @@ export function computeFeatures(lms) {
   const pinchDist = dist(lms[LM.THUMB_TIP], lms[LM.INDEX_TIP]);
   const pinchRatio = pinchDist / handSize;
 
-  // 拇指与食指是否接近（捏合判定，与其它手指状态无关）
+  // 拇指尖 / 食指尖到腕部的距离（归一化）：
+  // 握拳时两指都折回掌心（距腕近）；真正捏合时两指在掌心前方交汇（距腕明显更远）
+  const indexTipRatio = dist(lms[LM.INDEX_TIP], wrist) / handSize;
+  const thumbTipRatio = dist(lms[LM.THUMB_TIP], wrist) / handSize;
+  const pinchReach = (indexTipRatio + thumbTipRatio) / 2;
+
+  // 拇指与食指是否接近（捏合候选）
   const isPinch = pinchRatio < 0.36;
 
   const extendedCount = extended.filter(Boolean).length;
@@ -85,23 +91,33 @@ export function computeFeatures(lms) {
     extendedCount,
     pinchRatio,
     pinchDist,
+    indexTipRatio,
+    thumbTipRatio,
+    pinchReach,
     isPinch
   };
 }
 
 /**
  * 单帧分类（不含时序稳定）
- * - 捏合：拇指尖端与食指尖端靠近（距离 < 0.36 * 手部尺寸）
+ * - 握拳：至多 1 根手指伸直（重叠保护：拇指搭在食指上时两指尖在掌心内，仍判为握拳）
+ * - 捏合：拇指尖端与食指尖端靠近（距离 < 0.36 * 手部尺寸），且交汇点在掌心前方
+ *   （收拢成拳的过程中拇食指可能在掌心内相碰，此时不判捏合，避免误触发爱心/星云）
  * - 张手：至少 3 根手指伸直（伸开的五指，拇指食指自然距离较远）
- * - 握拳：拇食指不接近且至多 1 根手指伸直
  * - 其余（两指伸出等）为 none
  */
 export function classifyFrame(features) {
-  const { extendedCount, isPinch } = features;
+  const { extendedCount, isPinch, pinchReach } = features;
 
-  if (isPinch) return GESTURE.PINCH;
+  const curledFist = extendedCount <= 1;
+  // 握拳时拇指尖与食指尖虽可能相碰，但都在掌心内（距腕 ≈ 0.6~0.8 倍手部尺寸）；
+  // 真正捏合时交汇点在掌心前方（距腕 ≈ 1.2~1.8 倍手部尺寸）
+  const tipsInsidePalm = (pinchReach ?? 2) < 0.95;
+
+  if (curledFist && tipsInsidePalm) return GESTURE.FIST;
+  if (isPinch && !tipsInsidePalm) return GESTURE.PINCH;
   if (extendedCount >= 3) return GESTURE.PALM;
-  if (extendedCount <= 1) return GESTURE.FIST;
+  if (curledFist) return GESTURE.FIST;
   return GESTURE.NONE;
 }
 

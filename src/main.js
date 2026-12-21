@@ -24,13 +24,7 @@ const effects = new Effects(sceneManager.scene, sceneManager.camera, sceneManage
 
 const animation = new AnimationManager({ sceneManager, particles, snow, effects });
 
-// 2. 动作 → 模式映射
-const ACTION_TO_MODE = {
-  fist: 'tree',
-  palm: 'explode',
-  pinch: 'heart'
-};
-
+// 2. 手势动作 → 模式（状态机产出的 action 即模式名：tree / explode / nebula / heart）
 let ui = null;
 let gestureManager = null;
 
@@ -46,9 +40,8 @@ function selectMode(mode, source = 'manual') {
   }
 }
 
-function handleGestureAction(action, gesture) {
-  const mode = action === 'nebula' ? 'nebula' : ACTION_TO_MODE[action];
-  if (mode) selectMode(mode, 'gesture');
+function handleGestureAction(action) {
+  if (CONFIG.modes[action]) selectMode(action, 'gesture');
 }
 
 function toggleCamera() {

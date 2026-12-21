@@ -84,9 +84,10 @@ export const CONFIG = {
   },
 
   // 缩放映射（手掌大小 → 摄像机距离）
+  // handSize = 腕到中指根（MCP）的归一化距离：正常坐姿(~60cm)约 0.15~0.20，手靠近镜头可到 0.3+
   zoom: {
-    handSizeMin: 0.14, // 手很小（远离）
-    handSizeMax: 0.42, // 手很大（靠近）
+    handSizeMin: 0.07, // 手很小（远离）
+    handSizeMax: 0.24, // 手很大（靠近）
     invert: false // false: 手靠近 → 放大；true: 反转
   },
 
